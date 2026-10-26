@@ -5363,9 +5363,9 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
     result
 }
 
-/// For matte-ink sprites, check if a point (in stage coordinates) hits an opaque pixel.
-/// Returns true if the sprite is not matte-ink, or if the matte is not yet computed,
-/// or if the pixel at the given point is opaque.
+/// Respect clear bitmap pixels for matte and background-transparent inks.
+/// Ink 36 keys out every background-colored pixel, including enclosed holes;
+/// the flood-filled matte used by ink 8 must not be reused for that test.
 fn matte_pixel_hit_test(player: &DirPlayer, sprite: &Sprite, rect: &IntRect, hit_x: i32, hit_y: i32) -> bool {
     if !should_matte_hit_test(sprite.ink as u32) {
         return true;
@@ -5386,11 +5386,6 @@ fn matte_pixel_hit_test(player: &DirPlayer, sprite: &Sprite, rect: &IntRect, hit
         Some(b) => b,
         None => return true,
     };
-    let matte = match bitmap.matte.as_ref() {
-        Some(m) => m,
-        None => return true, // Matte not yet computed, fall back to bounding box
-    };
-
     let rect_w = (rect.right - rect.left).max(1);
     let rect_h = (rect.bottom - rect.top).max(1);
 
@@ -5398,7 +5393,18 @@ fn matte_pixel_hit_test(player: &DirPlayer, sprite: &Sprite, rect: &IntRect, hit
     let bx = ((hit_x - rect.left) as u32 * bitmap.width as u32 / rect_w as u32) as u16;
     let by = ((hit_y - rect.top) as u32 * bitmap.height as u32 / rect_h as u32) as u16;
 
-    matte.get_bit(bx, by)
+    if sprite.ink == 36 {
+        let palettes = player.movie.cast_manager.palettes();
+        let (r, g, b, a) = bitmap.get_pixel_color_with_alpha(&palettes, bx, by);
+        let bg = crate::player::bitmap::bitmap::resolve_color_ref(
+            &palettes, &sprite.bg_color, &bitmap.palette_ref, bitmap.original_bit_depth,
+        );
+        return a != 0 && (r, g, b) != bg;
+    }
+    match bitmap.matte.as_ref() {
+        Some(matte) => matte.get_bit(bx, by),
+        None => true,
+    }
 }
 
 pub fn concrete_sprite_hit_test(player: &DirPlayer, sprite: &Sprite, x: i32, y: i32) -> bool {

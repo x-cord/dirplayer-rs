@@ -89,10 +89,10 @@ pub fn should_matte_sprite(ink: u32) -> bool {
     ink == 2 || ink == 36 || ink == 33 || ink == 37 || ink == 39 || ink == 41 || ink == 8 || ink == 7
 }
 
-/// Only ink 8 (Matte) uses pixel-level hit testing for mouse clicks.
-/// Other inks use bounding box detection even if they use alpha for rendering.
+/// Matte and background-transparent bitmaps must let clicks through clear pixels.
+/// Otherwise rollover highlight bitmaps can obscure the buttons beneath them.
 pub fn should_matte_hit_test(ink: u32) -> bool {
-    ink == 8
+    ink == 8 || ink == 36
 }
 
 fn director_blend_ink0(
