@@ -197,7 +197,6 @@ export default function VMProvider({ children, systemFontPath, wasmUrl }: VMProv
   }, [dispatch, systemFontPath, wasmUrl]);
   return (
     <div>
-      {vmState.isLoading && "Loading..."}
       {!vmState.isLoading && (
         <VMProviderContext.Provider value={vmState}>
           {children}
