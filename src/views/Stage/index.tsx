@@ -189,6 +189,9 @@ function PanIcon() {
 }
 
 export default function Stage({ showControls, enableGestures }: { showControls?: boolean; enableGestures?: boolean }) {
+  // Fixed-size host frames already position and scale their native stage.
+  // Never apply asynchronous auto-centering offsets inside those frames.
+  const nativeStage = document.documentElement.hasAttribute("data-dirplayer-native-stage");
   const [outerMeasureRef, { width: outerWidth, height: outerHeight }] = useMeasure();
   const [stageMeasureRef, { width: stageWidth, height: stageHeight }] = useMeasure();
   const isStageCanvasCreated = useRef(false);
@@ -303,7 +306,7 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
   // container may resize several times as the WASM canvas causes layout reflows,
   // but each time we simply re-center, which is the correct initial behavior.
   useEffect(() => {
-    if (!outerWidth || !outerHeight) return;
+    if (nativeStage || !outerWidth || !outerHeight) return;
     if (!userHasPannedRef.current) {
       if (stageWidth && stageHeight) {
         const es = getEffectiveScale(scaleRef.current);
@@ -464,6 +467,7 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
   }
 
   function outerToCanvas(p: Pt): Pt {
+    if (nativeStage) return p;
     return {
       x: (p.x - panRef.current.x) / effectiveScaleRef.current,
       y: (p.y - panRef.current.y) / effectiveScaleRef.current,
@@ -755,7 +759,7 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
   // scale=1.0 → 1.25 physical pixels per source pixel (non-integer, pixel-
   // walking). effectiveScale snaps to round(1.25)/1.25=0.8 → 1:1 physical.
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-  const effectiveScale = getEffectiveScale(scale);
+  const effectiveScale = nativeStage ? 1 : getEffectiveScale(scale);
   const stageFitsInViewport =
     stageWidth && stageHeight && outerWidth && outerHeight &&
     pan.x >= 0 && pan.y >= 0 &&
@@ -765,8 +769,8 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
 
   // Snap the rendered translate to integer device pixels so sub-pixel pan
   // offsets don't cause the compositor to bilinear-filter the canvas.
-  const tx = Math.round(pan.x * dpr) / dpr;
-  const ty = Math.round(pan.y * dpr) / dpr;
+  const tx = nativeStage ? 0 : Math.round(pan.x * dpr) / dpr;
+  const ty = nativeStage ? 0 : Math.round(pan.y * dpr) / dpr;
 
   return (
     <div
